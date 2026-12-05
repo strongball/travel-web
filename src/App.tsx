@@ -19,6 +19,12 @@ import {
 import { useExpenseWorkflow } from './features/expenses/useExpenseWorkflow'
 import { useBrowserNavigation } from './hooks/useBrowserNavigation'
 import { useOfflineSync } from './hooks/useOfflineSync'
+import {
+  DEMO_EXPENSES,
+  DEMO_ITINERARIES,
+  DEMO_RECEIPT_RESULT,
+  DEMO_TODOS,
+} from './lib/demoData'
 import { saveSnapshot } from './lib/offlineStore'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 import {
@@ -31,10 +37,13 @@ import {
   todosProvider,
 } from './providers'
 import {
+  emptyExpenseDraft,
   type Expense,
+  type ExpenseDraft,
   type Itinerary,
   type TodoItem,
 } from './types/database'
+import type { ReceiptScanResult } from './types/receipt'
 
 const ExpenseEditorPage = lazy(() =>
   import('./features/expenses/ExpenseEditorPage').then((module) => ({
@@ -67,16 +76,29 @@ function App() {
   const selectedItineraryId = useRiverWatch(selectedItineraryIdProvider)
   const error = useRiverWatch(appErrorProvider)
 
-  const itineraries = itinerariesAsync.data ?? EMPTY_ITINERARIES
-  const expenses = expensesAsync.data ?? EMPTY_EXPENSES
-  const todos = todosAsync.data ?? EMPTY_TODOS
+  const [demoMode, setDemoMode] = useState(
+    () =>
+      typeof window !== 'undefined' &&
+      new URLSearchParams(window.location.search).get('demo') === '1',
+  )
+  const [demoItineraries, setDemoItineraries] = useState<Itinerary[]>(DEMO_ITINERARIES)
+  const [demoExpenses, setDemoExpenses] = useState<Expense[]>(DEMO_EXPENSES)
+  const [demoTodos, setDemoTodos] = useState<TodoItem[]>(DEMO_TODOS)
+  const [demoDraft, setDemoDraft] = useState<ExpenseDraft | null>(null)
+  const [demoReceiptResult, setDemoReceiptResult] = useState<ReceiptScanResult | null>(null)
+
+  const itineraries = demoMode ? demoItineraries : (itinerariesAsync.data ?? EMPTY_ITINERARIES)
+  const expenses = demoMode ? demoExpenses : (expensesAsync.data ?? EMPTY_EXPENSES)
+  const todos = demoMode ? demoTodos : (todosAsync.data ?? EMPTY_TODOS)
   const isRefreshing =
-    itinerariesAsync.isLoading ||
-    expensesAsync.isLoading ||
-    todosAsync.isLoading
+    !demoMode &&
+    (itinerariesAsync.isLoading ||
+      expensesAsync.isLoading ||
+      todosAsync.isLoading)
   const loading =
-    (itinerariesAsync.isLoading && itineraries.length === 0) ||
-    (expensesAsync.isLoading && expenses.length === 0)
+    !demoMode &&
+    ((itinerariesAsync.isLoading && itineraries.length === 0) ||
+      (expensesAsync.isLoading && expenses.length === 0))
 
   const [authLoading, setAuthLoading] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
@@ -90,9 +112,9 @@ function App() {
     rememberWorkspaceRoute,
     view,
     workspaceRoute,
-  } = useBrowserNavigation(Boolean(session))
+  } = useBrowserNavigation(Boolean(session) || demoMode)
 
-  const userId = session?.user.id ?? null
+  const userId = demoMode ? null : (session?.user.id ?? null)
 
   const setSelectedItineraryId = useCallback(
     (value: string | null | ((current: string | null) => string | null)) => {
@@ -230,13 +252,39 @@ function App() {
     savedMessage: t('app.saved'),
   })
 
+  const handleEnterDemo = useCallback(() => {
+    setDemoMode(true)
+    setSelectedItineraryId(DEMO_ITINERARIES[0]?.id ?? null)
+    navigateView('workspace', 'replace')
+    setNotice('已進入免登入預覽模式（範例行程與假資料）')
+  }, [navigateView, setSelectedItineraryId])
+
   const signOut = async () => {
+    if (demoMode) {
+      setDemoMode(false)
+      setDemoDraft(null)
+      setDemoReceiptResult(null)
+      ref.set(selectedItineraryIdProvider, null)
+      navigateView('workspace', 'replace')
+      return
+    }
     await supabase.auth.signOut()
     ref.set(selectedItineraryIdProvider, null)
     navigateView('workspace', 'replace')
   }
 
   const handleSaveItinerary = async (itinerary: Itinerary) => {
+    if (demoMode) {
+      setDemoItineraries((prev) => {
+        const exists = prev.some((item) => item.id === itinerary.id)
+        return exists
+          ? prev.map((item) => (item.id === itinerary.id ? itinerary : item))
+          : [...prev, itinerary]
+      })
+      ref.set(selectedItineraryIdProvider, itinerary.id)
+      setNotice('已更新 Demo 行程（僅暫存於本地記憶體）')
+      return
+    }
     dataMutationVersion.current += 1
     ref.set(appErrorProvider, null)
     try {
@@ -253,6 +301,15 @@ function App() {
   }
 
   const handleSaveTodo = async (todo: TodoItem) => {
+    if (demoMode) {
+      setDemoTodos((prev) => {
+        const exists = prev.some((item) => item.id === todo.id)
+        return exists
+          ? prev.map((item) => (item.id === todo.id ? todo : item))
+          : [...prev, todo]
+      })
+      return
+    }
     dataMutationVersion.current += 1
     ref.set(appErrorProvider, null)
     try {
@@ -274,8 +331,16 @@ function App() {
   }
 
   const handleDeleteTodo = async (id: string) => {
-    ref.set(appErrorProvider, null)
     const target = todos.find((item) => item.id === id)
+    if (demoMode) {
+      if (target) {
+        setDeletedTodoBackup(target)
+        setNotice(`已刪除「${target.title}」`)
+      }
+      setDemoTodos((prev) => prev.filter((item) => item.id !== id))
+      return
+    }
+    ref.set(appErrorProvider, null)
     try {
       if (target) {
         setDeletedTodoBackup(target)
@@ -294,6 +359,11 @@ function App() {
 
   const handleDeleteExpense = async (expense: Expense) => {
     if (!window.confirm(`確定要刪除「${expense.title}」嗎？`)) return
+    if (demoMode) {
+      setDemoExpenses((prev) => prev.filter((item) => item.id !== expense.id))
+      setNotice('已刪除 Demo 費用')
+      return
+    }
     ref.set(appErrorProvider, null)
     try {
       await ref.read(expensesProvider.notifier).delete(
@@ -315,6 +385,12 @@ function App() {
   const handleDeleteItinerary = async (id: string) => {
     const itinerary = itineraries.find((item) => item.id === id)
     if (!itinerary || !window.confirm(`確定要刪除「${itinerary.title}」嗎？`)) return
+    if (demoMode) {
+      setDemoItineraries((prev) => prev.filter((item) => item.id !== id))
+      ref.set(selectedItineraryIdProvider, (current) => (current === id ? null : current))
+      setNotice('已刪除 Demo 行程')
+      return
+    }
     ref.set(appErrorProvider, null)
     try {
       await ref.read(itinerariesProvider.notifier).delete(id, enqueueOfflineMutation)
@@ -330,7 +406,89 @@ function App() {
     }
   }
 
-  if (!authReady) {
+  const handleDemoAddExpense = () => {
+    const targetItineraryId = selectedItineraryId ?? demoItineraries[0]?.id ?? ''
+    setDemoDraft(emptyExpenseDraft(targetItineraryId))
+    navigateView('editor')
+  }
+
+  const handleDemoEditExpense = (expense: Expense) => {
+    setDemoDraft({
+      ...expense,
+      imageFiles: [],
+    })
+    navigateView('editor')
+  }
+
+  const handleDemoScan = async () => {
+    setDemoReceiptResult(DEMO_RECEIPT_RESULT)
+    navigateView('review')
+  }
+
+  const handleDemoSaveExpense = async () => {
+    if (!demoDraft) return
+    const savedExpense: Expense = {
+      id: demoDraft.id ?? `demo-exp-${Date.now()}`,
+      itineraryId: demoDraft.itineraryId,
+      attractionId: demoDraft.attractionId,
+      title: demoDraft.title || '未命名費用',
+      amount: demoDraft.amount,
+      date: demoDraft.date,
+      currency: demoDraft.currency,
+      note: demoDraft.note,
+      imageUrl: demoDraft.imageUrl,
+      receiptImagePaths: demoDraft.receiptImagePaths,
+      receiptSourceLocale: demoDraft.receiptSourceLocale,
+      receiptTargetLocale: demoDraft.receiptTargetLocale,
+      receiptScannedAt: demoDraft.receiptScannedAt,
+      items: demoDraft.items,
+    }
+    setDemoExpenses((prev) => {
+      const exists = prev.some((item) => item.id === savedExpense.id)
+      return exists
+        ? prev.map((item) => (item.id === savedExpense.id ? savedExpense : item))
+        : [savedExpense, ...prev]
+    })
+    setDemoDraft(null)
+    navigateView('workspace')
+    setNotice('已儲存 Demo 費用')
+  }
+
+  const handleDemoApplyReceipt = (result: ReceiptScanResult) => {
+    if (!demoDraft) return
+    setDemoDraft({
+      ...demoDraft,
+      currency: result.detectedCurrency || demoDraft.currency,
+      amount: result.receiptTotal ?? result.itemsTotal,
+      items: result.items,
+      receiptSourceLocale: result.sourceLocale,
+      receiptTargetLocale: result.targetLocale,
+      receiptScannedAt: new Date().toISOString(),
+    })
+    setDemoReceiptResult(null)
+    navigateView('editor')
+  }
+
+  const activeDraft = demoMode ? demoDraft : draft
+  const activeReceiptResult = demoMode ? demoReceiptResult : receiptResult
+  const activeSetDraft = demoMode ? setDemoDraft : setDraft
+  const activeOnScan = demoMode ? handleDemoScan : handleScan
+  const activeOnSave = demoMode ? handleDemoSaveExpense : handleSave
+  const activeCancelEditor = demoMode
+    ? () => {
+        setDemoDraft(null)
+        navigateView('workspace')
+      }
+    : cancelEditor
+  const activeApplyReceipt = demoMode ? handleDemoApplyReceipt : applyReceipt
+  const activeCancelReview = demoMode
+    ? () => {
+        setDemoReceiptResult(null)
+        navigateView('editor')
+      }
+    : cancelReview
+
+  if (!authReady && !demoMode) {
     return (
       <Box sx={{ minHeight: '100dvh', display: 'grid', placeItems: 'center' }}>
         <CircularProgress aria-label={t('app.loadingAuth')} />
@@ -338,7 +496,7 @@ function App() {
     )
   }
 
-  if (!session) {
+  if (!session && !demoMode) {
     return (
       <>
         {!isSupabaseConfigured ? (
@@ -349,6 +507,7 @@ function App() {
         <LoginPage
           onSubmit={handleAuth}
           onGoogleSignIn={handleGoogleSignIn}
+          onEnterDemo={handleEnterDemo}
           loading={authLoading}
           error={error}
         />
@@ -374,10 +533,10 @@ function App() {
               onSaveTodo={handleSaveTodo}
               onDeleteTodo={handleDeleteTodo}
               onDeleteItinerary={handleDeleteItinerary}
-              onAddExpense={() => handleAdd()}
-              onEditExpense={handleEdit}
+              onAddExpense={demoMode ? handleDemoAddExpense : () => handleAdd()}
+              onEditExpense={demoMode ? handleDemoEditExpense : handleEdit}
               onDeleteExpense={handleDeleteExpense}
-              onRefresh={handleRefresh}
+              onRefresh={demoMode ? async () => {} : handleRefresh}
               onSignOut={signOut}
               onOpenGoogleMapsTest={() => navigateView('google-maps-test')}
               onRegisterBrowserBackHandler={registerBrowserBackHandler}
@@ -386,27 +545,27 @@ function App() {
               onWorkspaceRouteChange={rememberWorkspaceRoute}
             />
           ) : null}
-          {view === 'editor' && draft ? (
+          {view === 'editor' && activeDraft ? (
             <ExpenseEditorPage
-              draft={draft}
+              draft={activeDraft}
               itineraries={itineraries}
-              attractions={itineraries.find((itinerary) => itinerary.id === draft.itineraryId)?.days?.flatMap((day) => day.attractions) ?? []}
-              onChange={setDraft}
-              onScan={handleScan}
-              onSave={handleSave}
-              onCancel={cancelEditor}
-              storedImageUrls={storedImageUrls}
-              isScanning={isScanning}
-              isSaving={isSaving}
+              attractions={itineraries.find((itinerary) => itinerary.id === activeDraft.itineraryId)?.days?.flatMap((day) => day.attractions) ?? []}
+              onChange={activeSetDraft}
+              onScan={activeOnScan}
+              onSave={activeOnSave}
+              onCancel={activeCancelEditor}
+              storedImageUrls={demoMode ? [] : storedImageUrls}
+              isScanning={demoMode ? false : isScanning}
+              isSaving={demoMode ? false : isSaving}
               error={error}
             />
           ) : null}
-          {view === 'review' && receiptResult && draft ? (
+          {view === 'review' && activeReceiptResult && activeDraft ? (
             <ReceiptReviewPage
-              result={receiptResult}
-              currency={draft.currency}
-              onApply={applyReceipt}
-              onCancel={cancelReview}
+              result={activeReceiptResult}
+              currency={activeDraft.currency}
+              onApply={activeApplyReceipt}
+              onCancel={activeCancelReview}
             />
           ) : null}
           {isDev && view === 'google-maps-test' && GoogleMapsApiTestPage ? (

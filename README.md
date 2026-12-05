@@ -1,7 +1,14 @@
 # Travel Web
 
-Mobile-first travel expense editor with Gemini receipt OCR. The browser owns
-the editable draft; scanning never writes data automatically.
+Mobile-first travel planner & expense editor with **Gemini receipt OCR**, **LangGraph AI trip assistant (HITL)**, and **Offline-First IndexedDB sync**. The browser owns the editable draft; scanning never writes data automatically.
+
+> **Portfolio Showcase (No Login Required):** Open `public/showcase/index.html` (or `/travel-web/showcase/` on GitHub Pages) to view the visual walkthrough, or use `?demo=1` / the **Demo** button on the login screen to try the app with sample data.
+
+## Product Preview
+
+| 行程與景點工作區 | 多幣別費用總覽 | 費用編輯與收據上傳 | Gemini 收據 OCR 校對 |
+| :---: | :---: | :---: | :---: |
+| ![Workspace](public/showcase/screenshots/workspace.png) | ![Expenses](public/showcase/screenshots/expenses.png) | ![Editor](public/showcase/screenshots/expense-editor.png) | ![Receipt OCR](public/showcase/screenshots/receipt-review.png) |
 
 ## Stack
 

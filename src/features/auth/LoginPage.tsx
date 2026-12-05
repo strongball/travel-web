@@ -20,6 +20,7 @@ export type AuthMode = 'signIn' | 'signUp'
 export interface LoginPageProps {
   onSubmit: (email: string, password: string, mode: AuthMode) => void | Promise<void>
   onGoogleSignIn: () => void | Promise<void>
+  onEnterDemo?: () => void
   loading?: boolean
   error?: string | null
 }
@@ -27,6 +28,7 @@ export interface LoginPageProps {
 export function LoginPage({
   onSubmit,
   onGoogleSignIn,
+  onEnterDemo,
   loading = false,
   error = null,
 }: LoginPageProps) {
@@ -158,6 +160,23 @@ export function LoginPage({
             >
               {t(isSignIn ? 'auth.toSignUp' : 'auth.toSignIn')}
             </Button>
+
+            {onEnterDemo ? (
+              <>
+                <Divider />
+                <Button
+                  color="secondary"
+                  disabled={loading}
+                  fullWidth
+                  onClick={onEnterDemo}
+                  size="large"
+                  variant="outlined"
+                  sx={{ minHeight: 48, fontWeight: 700 }}
+                >
+                  免登入預覽 Demo（範例行程與收據）
+                </Button>
+              </>
+            ) : null}
           </Stack>
         </Paper>
       </Container>

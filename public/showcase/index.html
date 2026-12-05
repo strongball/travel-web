@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Travel Web — Offline-First 旅遊行程與 AI 收據記帳 PWA</title>
+  <style>
+    :root {
+      --primary: #0d766e;
+      --primary-dark: #075c57;
+      --secondary: #ee7c45;
+      --accent-purple: #4338ca;
+      --bg: #f3f7f5;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #53615d;
+      --border: rgba(13, 118, 110, 0.14);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      background: linear-gradient(160deg, #f3f7f5 0%, #ffffff 55%, #e8f4f1 100%);
+      color: var(--text);
+      line-height: 1.6;
+    }
+
+    .container {
+      max-width: 1160px;
+      margin: 0 auto;
+      padding: 48px 20px 80px;
+    }
+
+    /* Hero */
+    .hero {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 28px;
+      padding: 40px 36px;
+      box-shadow: 0 20px 44px -24px rgba(13, 118, 110, 0.22);
+      display: grid;
+      grid-template-columns: 1.3fr 0.9fr;
+      gap: 32px;
+      align-items: center;
+    }
+
+    @media (max-width: 860px) {
+      .hero {
+        grid-template-columns: 1fr;
+        padding: 28px 22px;
+      }
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(13, 118, 110, 0.08);
+      border: 1px solid rgba(13, 118, 110, 0.2);
+      color: var(--primary);
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 14px;
+    }
+
+    .badge-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--primary);
+    }
+
+    h1 {
+      margin: 0 0 14px;
+      font-size: clamp(26px, 3.6vw, 40px);
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+      color: #0f172a;
+    }
+
+    .hero p {
+      margin: 0 0 24px;
+      color: var(--muted);
+      font-size: 16px;
+    }
+
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px 22px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 700;
+      text-decoration: none;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .btn:hover {
+      transform: translateY(-1px);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+      color: #fff;
+      box-shadow: 0 10px 20px -10px rgba(13, 118, 110, 0.6);
+    }
+
+    .btn-outline {
+      background: #fff;
+      color: var(--primary);
+      border: 1px solid rgba(13, 118, 110, 0.28);
+    }
+
+    .stack-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 22px;
+    }
+
+    .stack-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 12px;
+    }
+
+    .tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .tag {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 11px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #0f172a;
+    }
+
+    .tag.ai {
+      color: var(--accent-purple);
+      border-color: rgba(67, 56, 202, 0.24);
+    }
+
+    .tag.ocr {
+      color: var(--primary);
+      border-color: rgba(13, 118, 110, 0.28);
+    }
+
+    /* Section */
+    .section-head {
+      margin: 56px 0 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .section-head h2 {
+      margin: 0;
+      font-size: 24px;
+      color: #0f172a;
+    }
+
+    .section-head span {
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    /* Screenshots Gallery */
+    .gallery {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 24px;
+    }
+
+    @media (max-width: 1080px) {
+      .gallery {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 600px) {
+      .gallery {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .shot-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 18px 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: 0 12px 28px -20px rgba(15, 23, 42, 0.25);
+    }
+
+    .phone-bezel {
+      border-radius: 26px;
+      overflow: hidden;
+      border: 6px solid #1e293b;
+      background: #0f172a;
+      box-shadow: 0 16px 32px -16px rgba(15, 23, 42, 0.4);
+    }
+
+    .phone-bezel img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    .shot-num {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--primary);
+      background: rgba(13, 118, 110, 0.08);
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-bottom: 4px;
+    }
+
+    .shot-card h3 {
+      margin: 0 0 6px;
+      font-size: 16px;
+      color: #0f172a;
+    }
+
+    .shot-card p {
+      margin: 0;
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+
+    /* Highlights */
+    .highlights {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 20px;
+    }
+
+    @media (max-width: 760px) {
+      .highlights {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .feature-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 24px;
+    }
+
+    .feature-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 6px;
+    }
+
+    .feature-card h3 {
+      margin: 0 0 8px;
+      font-size: 18px;
+      color: #0f172a;
+    }
+
+    .feature-card p {
+      margin: 0;
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    footer {
+      margin-top: 56px;
+      text-align: center;
+      font-size: 13px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Hero -->
+    <section class="hero">
+      <div>
+        <div class="badge">
+          <span class="badge-dot"></span>
+          Side Project Showcase · Mobile-First PWA
+        </div>
+        <h1>Travel Web — 智慧旅遊行程與 AI 收據記帳</h1>
+        <p>
+          專為跨國自由行打造的 Mobile-First PWA。整合 <strong>Gemini Structured Outputs 收據 OCR</strong>、
+          <strong>LangGraph Human-in-the-Loop 旅遊助理</strong>、<strong>Google Maps 路線規劃</strong> 與
+          <strong>IndexedDB 離線雙向同步</strong>，讓 AI 輔助與帳務資料都能經人工審核後安全寫入。
+        </p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="../?demo=1">👀 免登入體驗 Demo 模式</a>
+          <a class="btn btn-outline" href="../">前往登入正式版</a>
+        </div>
+      </div>
+
+      <div class="stack-box">
+        <div class="stack-title">Architecture &amp; Tech Stack</div>
+        <div class="tags">
+          <span class="tag">React 19 + TypeScript</span>
+          <span class="tag">MUI v9 + i18next</span>
+          <span class="tag">@stball/react-river</span>
+          <span class="tag ocr">Gemini Structured Outputs</span>
+          <span class="tag ai">LangGraph (HITL)</span>
+          <span class="tag">IndexedDB Offline Sync</span>
+          <span class="tag">Supabase Auth / RLS / Edge</span>
+          <span class="tag">Google Maps Places &amp; Routes</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Real App Screenshots -->
+    <div class="section-head">
+      <h2>實機畫面總覽（無須登入即可瀏覽）</h2>
+      <span>以下截圖皆擷取自實際執行的 Travel Web 手機版介面</span>
+    </div>
+
+    <section class="gallery">
+      <article class="shot-card">
+        <div class="phone-bezel">
+          <img src="./screenshots/workspace.png" alt="Travel Web 行程工作區實機截圖" loading="lazy" />
+        </div>
+        <div>
+          <span class="shot-num">01 · Workspace</span>
+          <h3>多日行程與景點工作區</h3>
+          <p>以天數分頁管理景點時間軸、交通方式與預估花費，整合 Google Maps 座標選點與路線規劃，支援手勢切換與離線快取。</p>
+        </div>
+      </article>
+
+      <article class="shot-card">
+        <div class="phone-bezel">
+          <img src="./screenshots/expenses.png" alt="Travel Web 費用列表實機截圖" loading="lazy" />
+        </div>
+        <div>
+          <span class="shot-num">02 · Expenses</span>
+          <h3>多幣別旅費總覽與搜尋</h3>
+          <p>依關聯景點分組顯示花費，支援外幣自動換算主幣別總額，並可即時搜尋費用標題或收據內的單一品項。</p>
+        </div>
+      </article>
+
+      <article class="shot-card">
+        <div class="phone-bezel">
+          <img src="./screenshots/expense-editor.png" alt="Travel Web 費用編輯頁實機截圖" loading="lazy" />
+        </div>
+        <div>
+          <span class="shot-num">03 · Editor</span>
+          <h3>收據上傳與草稿編輯</h3>
+          <p>支援選擇「上傳收據並辨識」或「手動填寫」，圖片經前端壓縮後透過私有 <code>storage://</code> 路徑安全保存。</p>
+        </div>
+      </article>
+
+      <article class="shot-card">
+        <div class="phone-bezel">
+          <img src="./screenshots/receipt-review.png" alt="Travel Web Gemini 收據 OCR 校對實機截圖" loading="lazy" />
+        </div>
+        <div>
+          <span class="shot-num">04 · Gemini OCR</span>
+          <h3>AI 收據品項拆解與校對</h3>
+          <p>Gemini 回傳結構化品項原文、翻譯與幣別，經 Zod 驗證後即時比對「品項合計 vs 收據總額」，由使用者確認後才套用。</p>
+        </div>
+      </article>
+    </section>
+
+    <!-- Technical Highlights -->
+    <div class="section-head">
+      <h2>核心技術亮點</h2>
+      <span>工程架構與關鍵設計決策</span>
+    </div>
+
+    <section class="highlights">
+      <div class="feature-card">
+        <div class="feature-label">AI · Structured Outputs</div>
+        <h3>Gemini 收據 OCR 與前端人工審核流</h3>
+        <p>
+          使用 <code>@google/genai</code> 搭配嚴格 JSON Schema 與 Zod <code>safeParse</code> 驗證，將外幣收據拆解為品項原文、裝置語言翻譯、單價與行金額。辨識結果僅保留於前端草稿，不自動寫入資料庫，確保帳務零誤判。
+        </p>
+      </div>
+
+      <div class="feature-card">
+        <div class="feature-label">AI Agent · LangGraph HITL</div>
+        <h3>瀏覽器端 LangGraph 旅遊助理</h3>
+        <p>
+          在前端運行 LangGraph 狀態機並搭配 Supabase RLS Checkpointer 保存對話記憶。當 AI 建議調整行程或新增待辦時，會暫停並產生提案卡片，經使用者 Human-in-the-Loop 確認後才執行變更。
+        </p>
+      </div>
+
+      <div class="feature-card">
+        <div class="feature-label">Reliability · PWA</div>
+        <h3>Offline-First 離線快取與背景同步</h3>
+        <p>
+          結合 <code>@stball/react-river</code> 響應式狀態與 IndexedDB（<code>offlineStore</code>），出國無網路時仍可瀏覽行程、編輯待辦與記帳，連線恢復後自動依序 flush 變更佇列。
+        </p>
+      </div>
+
+      <div class="feature-card">
+        <div class="feature-label">Security · Serverless</div>
+        <h3>Zero-Secret 前端與 Supabase Edge Proxy</h3>
+        <p>
+          前端不存放任何 <code>GEMINI_API_KEY</code> 或 Service Role Key；所有 Gemini 請求皆透過已驗證 JWT 的 Supabase Edge Function（<code>gemini-proxy</code>）轉發，並以 Postgres RLS 與私有 Storage Bucket 隔離使用者資料。
+        </p>
+      </div>
+    </section>
+
+    <footer>
+      Travel Web · Built with React 19, TypeScript, MUI, LangGraph, Gemini &amp; Supabase
+    </footer>
+  </div>
+</body>
+</html>
