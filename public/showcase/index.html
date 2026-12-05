@@ -375,7 +375,7 @@
         <div>
           <span class="shot-num">03 · Editor</span>
           <h3>收據上傳與草稿編輯</h3>
-          <p>支援選擇「上傳收據並辨識」或「手動填寫」，圖片經前端壓縮後透過私有 <code>storage://</code> 路徑安全保存。</p>
+          <p>支援選擇「上傳收據並辨識」或「手動填寫」，實體日本收據照片經前端壓縮後透過私有 <code>storage://</code> 路徑安全保存。</p>
         </div>
       </article>
 
@@ -387,6 +387,39 @@
           <span class="shot-num">04 · Gemini OCR</span>
           <h3>AI 收據品項拆解與校對</h3>
           <p>Gemini 回傳結構化品項原文、翻譯與幣別，經 Zod 驗證後即時比對「品項合計 vs 收據總額」，由使用者確認後才套用。</p>
+        </div>
+      </article>
+
+      <article class="shot-card">
+        <div class="phone-bezel">
+          <img src="./screenshots/day-map.png" alt="Travel Web 單日景點地圖與路線規劃實機截圖" loading="lazy" />
+        </div>
+        <div>
+          <span class="shot-num">05 · Route Map</span>
+          <h3>單日景點地圖與動線</h3>
+          <p>一鍵開啟當日 Google Maps 景點分布與路線連線，快速掌握跨區移動距離（如東京市區往返成田機場）。</p>
+        </div>
+      </article>
+
+      <article class="shot-card">
+        <div class="phone-bezel">
+          <img src="./screenshots/overview.png" alt="Travel Web 旅程總覽與每日花費分析實機截圖" loading="lazy" />
+        </div>
+        <div>
+          <span class="shot-num">06 · Overview</span>
+          <h3>旅程統計與每日花費分析</h3>
+          <p>彙整行程天數、景點數量、待辦進度與總花費，並以長條圖視覺化呈現每日花費佔比與自訂匯率摘要。</p>
+        </div>
+      </article>
+
+      <article class="shot-card">
+        <div class="phone-bezel">
+          <img src="./screenshots/assistant.png" alt="Travel Web LangGraph 旅程助理實機截圖" loading="lazy" />
+        </div>
+        <div>
+          <span class="shot-num">07 · AI Assistant</span>
+          <h3>LangGraph 旅程助理</h3>
+          <p>讀取多日真實行程並逐步推理（「執行步驟 · 3 項」），提供動線與時間衝突診斷；所有修改提案皆須經人工確認後才寫入。</p>
         </div>
       </article>
     </section>

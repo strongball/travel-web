@@ -47,8 +47,9 @@ export class AssistantChatGoogleGenerativeAI extends ChatGoogleGenerativeAI {
     const isLiteModel = modelStr.includes('lite')
 
     if (this.thinkingBudget && this.thinkingBudget > 0 && !isLiteModel) {
-      const isGemini3 = modelStr.startsWith('gemini-3') || modelStr.includes('latest')
-      if (isGemini3) {
+      const usesThinkingLevel =
+        modelStr.startsWith('gemini-3') || modelStr.startsWith('gemini-4') || modelStr.includes('latest')
+      if (usesThinkingLevel) {
         const thinkingLevel =
           this.thinkingBudget >= 8000
             ? 'HIGH'

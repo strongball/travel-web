@@ -156,6 +156,32 @@ export const extractJsonFromText = (text: string): string => {
   return trimmed
 }
 
+const RECEIPT_FALLBACK_MODELS = ['gemini-3.8-flash', 'gemini-4-hydrogen'] as const
+
+const extractErrorMessage = (error: unknown): string => {
+  if (!(error instanceof Error)) return '收據辨識連線失敗，請稍後再試'
+  try {
+    const parsed = JSON.parse(error.message)
+    return parsed?.error?.message || parsed?.message || error.message
+  } catch {
+    return error.message
+  }
+}
+
+const isTransientReceiptModelError = (error: unknown): boolean => {
+  const message = extractErrorMessage(error).toLowerCase()
+  return (
+    message.includes('503')
+    || message.includes('429')
+    || message.includes('unavailable')
+    || message.includes('resource_exhausted')
+    || message.includes('high demand')
+    || message.includes('abort')
+    || message.includes('timeout')
+    || message.includes('timed out')
+  )
+}
+
 export const scanReceipt = async (
   request: ReceiptScanRequest,
 ): Promise<ReceiptScanResult> => {
@@ -180,40 +206,44 @@ export const scanReceipt = async (
     },
   })
 
-  try {
-    const response = await ai.models.generateContent({
-      model: config.gemini.model,
-      contents: [{
-        role: 'user',
-        parts: [
-          { text: promptFor(request) },
-          ...request.images.map((image) => ({
-            inlineData: { data: image.data, mimeType: image.mimeType },
-          })),
-        ],
-      }],
-      config: {
-        responseMimeType: 'application/json',
-        responseSchema: receiptResponseSchema,
-        temperature: 0,
-      },
-    })
-    if (!response.text) {
-      throw new ReceiptScanError('UNREADABLE_RECEIPT', 'Gemini 未回傳收據資料')
-    }
-    const cleanJson = extractJsonFromText(response.text)
-    return parseReceiptResult(JSON.parse(cleanJson), request.targetLocale)
-  } catch (error) {
-    if (error instanceof ReceiptScanError) throw error
-    let message = '收據辨識連線失敗，請稍後再試'
-    if (error instanceof Error) {
-      try {
-        const parsed = JSON.parse(error.message)
-        message = parsed?.error?.message || parsed?.message || error.message
-      } catch {
-        message = error.message
+  const candidateModels = Array.from(new Set([config.gemini.model, ...RECEIPT_FALLBACK_MODELS]))
+  let lastError: unknown = null
+
+  for (let index = 0; index < candidateModels.length; index += 1) {
+    const model = candidateModels[index]
+    try {
+      const response = await ai.models.generateContent({
+        model,
+        contents: [{
+          role: 'user',
+          parts: [
+            { text: promptFor(request) },
+            ...request.images.map((image) => ({
+              inlineData: { data: image.data, mimeType: image.mimeType },
+            })),
+          ],
+        }],
+        config: {
+          responseMimeType: 'application/json',
+          responseSchema: receiptResponseSchema,
+          temperature: 0,
+        },
+      })
+      if (!response.text) {
+        throw new ReceiptScanError('UNREADABLE_RECEIPT', 'Gemini 未回傳收據資料')
       }
+      const cleanJson = extractJsonFromText(response.text)
+      return parseReceiptResult(JSON.parse(cleanJson), request.targetLocale)
+    } catch (error) {
+      if (error instanceof ReceiptScanError) throw error
+      lastError = error
+      const hasNextModel = index < candidateModels.length - 1
+      if (hasNextModel && isTransientReceiptModelError(error)) {
+        continue
+      }
+      throw new ReceiptScanError('SCAN_FAILED', extractErrorMessage(error))
     }
-    throw new ReceiptScanError('SCAN_FAILED', message)
   }
+
+  throw new ReceiptScanError('SCAN_FAILED', extractErrorMessage(lastError))
 }
